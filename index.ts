@@ -98,16 +98,47 @@ function splitByEmptyLineOrHardCut(content: string, maxLen: number) {
     return parts;
 }
 
+function splitPreservingCodeFences(content: string, maxLen: number) {
+    const out: string[] = [];
+    const text = normalizeNewlines(content);
+
+    let cursor = 0;
+    while (cursor < text.length) {
+        const open = text.indexOf("```", cursor);
+
+        if (open < 0) {
+            const tail = text.slice(cursor);
+            if (tail.trim()) out.push(...splitByEmptyLineOrHardCut(tail, maxLen));
+            break;
+        }
+
+        // Normal text before a code fence
+        const before = text.slice(cursor, open);
+        if (before.trim()) out.push(...splitByEmptyLineOrHardCut(before, maxLen));
+
+        // Fenced block (keep intact; never split inside)
+        const close = text.indexOf("```", open + 3);
+        if (close < 0) {
+            const unfinished = text.slice(open);
+            if (unfinished.trim()) out.push(unfinished);
+            break;
+        }
+
+        const fenced = text.slice(open, close + 3);
+        if (fenced.trim()) out.push(fenced);
+
+        cursor = close + 3;
+    }
+
+    return out.filter(Boolean);
+}
+
 function splitByDelimiter(body: string, delimiter: string, maxLen: number) {
     const groups = body.split(delimiter).map(s => s.trim()).filter(Boolean);
     const out: string[] = [];
 
     for (const group of groups) {
-        if (group.length <= maxLen) {
-            out.push(group);
-        } else {
-            out.push(...splitByEmptyLineOrHardCut(group, maxLen));
-        }
+        out.push(...splitPreservingCodeFences(group, maxLen));
     }
 
     return out.length ? out : [body];
@@ -270,7 +301,7 @@ export default definePlugin({
         if (parsed) {
             chunks = splitByDelimiter(parsed.body, parsed.delimiter, maxLen);
         } else if (text.length > maxLen) {
-            chunks = splitByEmptyLineOrHardCut(text, maxLen);
+            chunks = splitPreservingCodeFences(text, maxLen);
         }
 
         const overByDiscord = Math.max(0, text.length - 2000);
@@ -346,7 +377,7 @@ export default definePlugin({
             if (parsed) {
                 chunks = splitByDelimiter(parsed.body, parsed.delimiter, maxLen);
             } else if (text.length > maxLen) {
-                chunks = splitByEmptyLineOrHardCut(text, maxLen);
+                chunks = splitPreservingCodeFences(text, maxLen);
             }
 
             if (!chunks || chunks.length <= 1) return;
@@ -389,9 +420,9 @@ export default definePlugin({
 
             if (!chunks && content.length > maxLen) {
                 if (this.settings.store.emptyLinePriorityOnly) {
-                    chunks = splitByEmptyLineOrHardCut(content, maxLen);
+                    chunks = splitPreservingCodeFences(content, maxLen);
                 } else {
-                    chunks = splitByEmptyLineOrHardCut(content, maxLen);
+                    chunks = splitPreservingCodeFences(content, maxLen);
                 }
             }
 
