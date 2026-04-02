@@ -26,3 +26,8 @@ Build/inject Vencord per the guide and enable `SplitLargeMessages`.
 ## License
 
 AGPL-3.0
+
+## Preview
+
+![SplitLargeMessages preview](./preview.png)
+
